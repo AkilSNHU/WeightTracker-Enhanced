@@ -42,10 +42,14 @@ jobs:
       # Configure Android SDK command-line tools
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+         packages: platform-tools
+         accept-android-sdk-licenses: true
+         log-accepted-android-sdk-licenses: false
 
       # Install the required Android SDK platform
       - name: Install Android SDK
-        run: sdkmanager "platforms;android-37" "platform-tools"
+        run: sdkmanager "platforms;android-37"
 
       # Ensure the Gradle wrapper is executable
       - name: Configure Gradle wrapper permissions
