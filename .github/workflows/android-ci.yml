@@ -75,6 +75,32 @@ jobs:
       - name: Run JVM unit tests
         run: ./gradlew :app:testDebugUnitTest --no-daemon --no-configuration-cache
 
+      - name: Upload JVM HTML test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jvm-test-reports
+          path: app/build/reports/tests/testDebugUnitTest/
+          retention-days: 30
+          if-no-files-found: warn
+
+      - name: Upload JVM XML test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jvm-test-results
+          path: app/build/test-results/testDebugUnitTest/
+          retention-days: 30
+          if-no-files-found: warn
+
+      - name: Upload debug APK
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: weighttracker-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          retention-days: 30
+          if-no-files-found: error
 
   instrumentation-tests:
     name: Android Instrumentation Tests
@@ -130,3 +156,20 @@ jobs:
           disable-animations: true
           script: ./gradlew :app:connectedDebugAndroidTest --no-daemon --no-configuration-cache
 
+      - name: Upload instrumentation HTML reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: instrumentation-test-reports
+          path: app/build/reports/androidTests/
+          retention-days: 30
+          if-no-files-found: warn
+
+      - name: Upload instrumentation XML results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: instrumentation-test-results
+          path: app/build/outputs/androidTest-results/
+          retention-days: 30
+          if-no-files-found: warn
