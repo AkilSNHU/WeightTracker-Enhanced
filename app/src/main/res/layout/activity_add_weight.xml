@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true"
+    android:background="#F4F7FB">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="24dp">
+
+        <!-- Screen Title -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Add Daily Weight"
+            android:textSize="28sp"
+            android:textStyle="bold"
+            android:textColor="#234E70"
+            android:layout_marginBottom="8dp"/>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Record your weight to track your progress."
+            android:textSize="15sp"
+            android:textColor="#607D8B"
+            android:layout_marginBottom="32dp"/>
+
+        <!-- Weight Input -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Weight (lbs)"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:textColor="#234E70"
+            android:layout_marginBottom="8dp"/>
+
+        <EditText
+            android:id="@+id/editWeight"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Enter your weight"
+            android:inputType="numberDecimal"
+            android:singleLine="true"
+            android:padding="12dp"
+            android:backgroundTint="#234E70"
+            android:layout_marginBottom="24dp"/>
+
+        <!-- Date Input -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Date"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:textColor="#234E70"
+            android:layout_marginBottom="8dp"/>
+
+        <EditText
+            android:id="@+id/editDate"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="MM/DD/YYYY"
+            android:inputType="date"
+            android:singleLine="true"
+            android:padding="12dp"
+            android:backgroundTint="#234E70"
+            android:layout_marginBottom="32dp"/>
+
+        <!-- Save Button -->
+        <Button
+            android:id="@+id/btnSaveWeight"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Save Weight"
+            android:textColor="#FFFFFF"
+            android:backgroundTint="#234E70"
+            android:minHeight="52dp"
+            android:layout_marginBottom="12dp"/>
+
+        <!-- Cancel Button -->
+        <Button
+            android:id="@+id/btnCancelWeight"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Cancel"
+            android:textColor="#FFFFFF"
+            android:backgroundTint="#4A90A4"
+            android:minHeight="52dp"/>
+
+    </LinearLayout>
+</ScrollView>

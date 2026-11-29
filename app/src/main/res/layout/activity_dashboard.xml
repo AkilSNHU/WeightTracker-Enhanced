@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true"
+    android:background="#F4F7FB">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="24dp">
+
+        <!-- Dashboard Title -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Weight Dashboard"
+            android:textSize="28sp"
+            android:textStyle="bold"
+            android:textColor="#234E70"
+            android:layout_marginBottom="8dp"/>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Your daily progress at a glance"
+            android:textSize="15sp"
+            android:textColor="#607D8B"
+            android:layout_marginBottom="24dp"/>
+
+        <!-- Goal Weight Summary -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="20dp"
+            android:background="#E0EDF5"
+            android:layout_marginBottom="24dp">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Current Goal"
+                android:textSize="16sp"
+                android:textColor="#234E70"/>
+
+            <TextView
+                android:id="@+id/textDashboardGoal"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="No goal set"
+                android:textSize="32sp"
+                android:textStyle="bold"
+                android:textColor="#234E70"
+                android:layout_marginTop="8dp"/>
+
+            <ProgressBar
+                android:id="@+id/progressGoal"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="12dp"
+                android:max="100"
+                android:progress="0"
+                android:progressTint="#4A90A4"
+                android:layout_marginTop="16dp"/>
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Sample goal progress: 65%"
+                android:textSize="13sp"
+                android:textColor="#607D8B"
+                android:layout_marginTop="8dp"/>
+
+        </LinearLayout>
+
+        <!-- Weight History -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Weight History"
+            android:textSize="22sp"
+            android:textStyle="bold"
+            android:textColor="#234E70"
+            android:layout_marginBottom="12dp"/>
+
+        <!-- Table -->
+        <TableLayout
+            android:id="@+id/tableWeights"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:stretchColumns="1"
+            android:layout_marginTop="16dp"
+            android:layout_marginBottom="24dp">
+
+            <TableRow
+                android:padding="8dp"
+                android:background="#E0EDF5">
+
+                <TextView
+                    android:text="Date"
+                    android:textStyle="bold"
+                    android:textColor="#234E70"
+                    android:padding="6dp"/>
+
+                <TextView
+                    android:text="Weight"
+                    android:textStyle="bold"
+                    android:textColor="#234E70"
+                    android:padding="6dp"/>
+
+                <TextView
+                    android:text="Actions"
+                    android:textStyle="bold"
+                    android:textColor="#234E70"
+                    android:padding="6dp"/>
+
+            </TableRow>
+
+        </TableLayout>
+
+        <!-- Navigation Buttons -->
+        <Button
+            android:id="@+id/btnAddWeight"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Add Daily Weight"
+            android:backgroundTint="#234E70"
+            android:textColor="#FFFFFF"
+            android:layout_marginTop="24dp"
+            android:minHeight="52dp"/>
+
+        <Button
+            android:id="@+id/btnSetGoal"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Set Goal Weight"
+            android:backgroundTint="#4A90A4"
+            android:textColor="#FFFFFF"
+            android:layout_marginTop="12dp"
+            android:minHeight="52dp"/>
+
+        <Button
+            android:id="@+id/btnNotifications"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="SMS Notification Settings"
+            android:backgroundTint="#4A90A4"
+            android:textColor="#FFFFFF"
+            android:layout_marginTop="12dp"
+            android:minHeight="52dp"/>
+
+    </LinearLayout>
+</ScrollView>

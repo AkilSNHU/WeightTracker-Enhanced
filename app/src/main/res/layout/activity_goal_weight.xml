@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true"
+    android:background="#F4F7FB">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="24dp">
+
+        <!-- Screen Title -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Set Goal Weight"
+            android:textSize="28sp"
+            android:textStyle="bold"
+            android:textColor="#234E70"
+            android:layout_marginBottom="8dp"/>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Set a target weight to track your progress."
+            android:textSize="15sp"
+            android:textColor="#607D8B"
+            android:layout_marginBottom="32dp"/>
+
+        <!-- Current Goal Summary -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="20dp"
+            android:background="#E0EDF5"
+            android:layout_marginBottom="32dp">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Current Goal"
+                android:textSize="16sp"
+                android:textColor="#234E70"/>
+
+            <TextView
+                android:id="@+id/textCurrentGoal"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="180 lbs"
+                android:textSize="32sp"
+                android:textStyle="bold"
+                android:textColor="#234E70"
+                android:layout_marginTop="8dp"/>
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Your current target weight"
+                android:textSize="13sp"
+                android:textColor="#607D8B"
+                android:layout_marginTop="8dp"/>
+
+        </LinearLayout>
+
+        <!-- Goal Weight Input -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="New Goal Weight (lbs)"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:textColor="#234E70"
+            android:layout_marginBottom="8dp"/>
+
+        <EditText
+            android:id="@+id/editGoalWeight"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Enter your target weight"
+            android:inputType="numberDecimal"
+            android:singleLine="true"
+            android:padding="12dp"
+            android:backgroundTint="#234E70"
+            android:layout_marginBottom="32dp"/>
+
+        <!-- Save Goal Button -->
+        <Button
+            android:id="@+id/btnSaveGoal"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Save Goal Weight"
+            android:textColor="#FFFFFF"
+            android:backgroundTint="#234E70"
+            android:minHeight="52dp"
+            android:layout_marginBottom="12dp"/>
+
+        <!-- Cancel Button -->
+        <Button
+            android:id="@+id/btnCancelGoal"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Cancel"
+            android:textColor="#FFFFFF"
+            android:backgroundTint="#4A90A4"
+            android:minHeight="52dp"/>
+
+    </LinearLayout>
+</ScrollView>
