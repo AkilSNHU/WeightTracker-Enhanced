@@ -77,7 +77,7 @@ public class GoalWeightActivity extends Activity {
         String input = editGoalWeight.getText()
                 .toString().trim();
 
-        if (input.isEmpty()) {
+        if (!WeightValidator.isInputPresent(input)) {
             editGoalWeight.setError(
                     "Please enter a goal weight.");
             return;
@@ -86,14 +86,14 @@ public class GoalWeightActivity extends Activity {
         double goalWeight;
 
         try {
-            goalWeight = Double.parseDouble(input);
+            goalWeight = WeightValidator.parseWeight(input);
         } catch (NumberFormatException e) {
             editGoalWeight.setError(
                     "Enter a valid number.");
             return;
         }
 
-        if (!Double.isFinite(goalWeight) || goalWeight <= 0) {
+        if (!WeightValidator.isWeightValid(goalWeight)) {
             editGoalWeight.setError(
                     "Goal weight must be greater than zero.");
             return;

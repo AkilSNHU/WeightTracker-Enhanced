@@ -190,7 +190,10 @@ public class SmsSettingsActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        updatePermissionStatus();
+
+        if (textPermissionStatus != null && btnRequestSms != null) {
+            updatePermissionStatus();
+        }
     }
 
     @Override
