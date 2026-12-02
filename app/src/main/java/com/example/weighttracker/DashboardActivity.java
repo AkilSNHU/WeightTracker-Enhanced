@@ -23,6 +23,12 @@ public class DashboardActivity extends Activity {
     private TableLayout tableWeights;
     private TextView textDashboardGoal;
     private ProgressBar progressGoal;
+    private TextView textMovingAverage;
+    private TextView textOverallChange;
+    private TextView textWeightTrend;
+
+    private static final int TREND_WINDOW_SIZE = 7;
+    private static final double TREND_THRESHOLD = 0.1;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -47,6 +53,15 @@ public class DashboardActivity extends Activity {
 
         progressGoal =
                 findViewById(R.id.progressGoal);
+
+        textMovingAverage =
+                findViewById(R.id.textMovingAverage);
+
+        textOverallChange =
+                findViewById(R.id.textOverallChange);
+
+        textWeightTrend =
+                findViewById(R.id.textWeightTrend);
 
         progressGoal.setMax(100);
 
@@ -97,27 +112,37 @@ public class DashboardActivity extends Activity {
         }
 
         try (Cursor cursor = databaseHelper.getWeights(userId)) {
-
             int idColumn = cursor.getColumnIndexOrThrow("_id");
             int dateColumn =
                     cursor.getColumnIndexOrThrow("date");
             int weightColumn =
                     cursor.getColumnIndexOrThrow("weight");
 
-            if (cursor.getCount() == 0) {
+            int recordCount = cursor.getCount();
+
+            if (recordCount == 0) {
+
                 TableRow emptyRow = new TableRow(this);
 
                 TextView emptyText = new TextView(this);
                 emptyText.setText(
                         "No weight records yet. Add your first entry.");
                 emptyText.setPadding(12, 24, 12, 24);
-                emptyText.setTextColor(0xFF607D8B);
+                emptyText.setTextColor(0xFF607D88);
 
                 emptyRow.addView(emptyText,
                         new TableRow.LayoutParams(0));
+
                 tableWeights.addView(emptyRow);
+
+                updateWeightTrend(new double[0]);
                 return;
             }
+
+            double[] chronologicalWeights =
+                    new double[recordCount];
+
+            int index = recordCount - 1;
 
             while (cursor.moveToNext()) {
 
@@ -125,9 +150,117 @@ public class DashboardActivity extends Activity {
                 String date = cursor.getString(dateColumn);
                 double weight = cursor.getDouble(weightColumn);
 
+                // Preserve newest-first display order.
                 addWeightRow(recordId, date, weight);
+
+                // Store oldest-first for algorithmic analysis
+                chronologicalWeights[index] = weight;
+                index--;
             }
+
+            updateWeightTrend(chronologicalWeights);
         }
+    }
+
+    /*
+    * Updates the dashboard using historical weight measurements.
+    *
+    * Measurements must be ordered from oldest to newest.
+    * */
+    private void updateWeightTrend(double[] weights) {
+
+        // Reset previous results before calculating new values.
+        textMovingAverage.setText(
+                "7-record average: Not available");
+
+        textOverallChange.setText(
+                "Overall change: Not available");
+
+        textWeightTrend.setText(
+                "Trend: Not available");
+
+        int recordCount = weights.length;
+
+        if (recordCount == 0) {
+            return;
+        }
+
+        double[] averages;
+
+        try {
+            averages =
+                    WeightTrendAnalyzer.movingAverageSlidingWindow(
+                            weights, TREND_WINDOW_SIZE);
+        } catch (IllegalArgumentException | ArithmeticException e) {
+
+            textWeightTrend.setText(
+                    "Trend analysis unvailable: Invalid data "
+                    + "or numerical error.");
+
+            return;
+        }
+
+        // Calculate overall change when at least two records exist
+        if (recordCount >= 2) {
+
+            double overallChange =
+                    weights[recordCount - 1] - weights[0];
+
+            textOverallChange.setText(String.format(
+                    Locale.US,
+                    "Overall change: %+.1f lbs",
+                    overallChange));
+        }
+
+        // A complete moving average requires seven measurements
+        if (averages.length == 0) {
+
+            textMovingAverage.setText(String.format(
+                    Locale.US,
+                    "7-record average: %d more record(s) needed",
+                    TREND_WINDOW_SIZE - recordCount));
+
+            textWeightTrend.setText(
+                    "Trend: Insufficient history");
+
+            return;
+        }
+
+        // Retrieve the most recent complete moving average
+        double latestAverage =
+                averages[averages.length - 1];
+
+        textMovingAverage.setText(String.format(
+                Locale.US,
+                "7-record average: %.1f lbs",
+                latestAverage));
+
+        // Directional analysis requires two complete windows
+        if (averages.length < 2) {
+
+            textWeightTrend.setText(
+                    "Trend: One more record needed");
+
+            return;
+        }
+
+        double previousAverage =
+                averages[averages.length - 2];
+
+        double averageChange =
+                latestAverage - previousAverage;
+
+        String trend;
+
+        if (averageChange > TREND_THRESHOLD) {
+            trend = "Increasing";
+        } else if (averageChange < -TREND_THRESHOLD) {
+            trend = "Decreasing";
+        } else {
+            trend = "Stable";
+        }
+
+        textWeightTrend.setText("Trend: " + trend);
     }
 
     // Create one table row for a saved measurement.
