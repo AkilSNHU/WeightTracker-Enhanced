@@ -339,6 +339,74 @@ The application implements several security-conscious practices:
 - Exclusion of local databases and sensitive configuration
   files from version control
 
+## Enhancement Two: Algorithms and Data Structures
+
+The second capstone enhancement introduces historical weight trend analysis through the implementation and evaluation of moving average algorithms.
+
+### Implemented Features
+
+- Conventional nested-loop moving average algorithm.
+- Optimized sliding window moving average algorithm.
+- Chronologically ordered primitive arrays for historical weight analysis.
+- Seven-record moving average displayed on the dashboard.
+- Overall weight change calculation.
+- Increasing, decreasing, and stable trend classification.
+- Automatic recalculation following weight record modifications.
+- Input validation, insufficient-history handling, and numerical overflow detection.
+
+### Algorithm Complexity
+
+| Algorithm | Time Complexity | Auxiliary Space Complexity |
+|---|---|---|
+| Conventional moving average | O(nk) | O(1) |
+| Sliding window moving average | O(n) | O(1) |
+
+Here, n represents the number of measurements and k represents the window size. Auxiliary space excludes the output array, which requires O(n − k + 1) space when a complete window exists.
+
+When the window size remains constant, both algorithms exhibit linear asymptotic time complexity. The primary advantage of the sliding window implementation is its ability to eliminate repeated summation as the window advances.
+
+### Empirical Performance Evaluation
+
+Both algorithms were evaluated using reproducible synthetic datasets, JVM warm-up, repeated measurements, alternating execution order, and median execution times.
+
+The original benchmark study included three independent JVM executions and 600 timed algorithm executions.
+
+For a dataset containing 100,000 measurements and a window size of 1,000:
+
+| Metric | Conventional | Sliding Window |
+|---|---:|---:|
+| Representative execution time | 129.808100 ms | 0.362700 ms |
+| Arithmetic operations | 99,001,000 | 199,000 |
+
+The sliding window algorithm demonstrated an approximately 357.89x representative speedup and a 99.72% reduction in execution time for this configuration.
+
+The maximum observed numerical difference across the original benchmark configurations was approximately 4.89 × 10^-12 pounds.
+
+These measurements demonstrate computational scalability under synthetic workloads and do not represent guaranteed improvements in end-to-end Android application performance.
+
+Detailed methodology, results, limitations, and supporting evidence are available in the [benchmark documentation](docs/benchmarks/README.md).
+
+### Automated Testing
+
+The algorithms enhancement introduces 26 additional JVM unit tests covering:
+
+- Independently calculated expected results.
+- Boundary conditions.
+- Invalid input handling.
+- Numerical overflow detection.
+- Input preservation.
+- Algorithm equivalence.
+- Deterministic randomized datasets.
+- Floating-point precision.
+
+The enhanced application contains 80 JVM unit tests and 77 Android instrumentation tests, for a total of 157 automated tests.
+
+### Design Trade-offs
+
+Primitive double arrays provide constant-time indexed access and avoid object boxing overhead. Maintaining a running window sum reduces redundant computations but introduces potential accumulated floating-point rounding error.
+
+Both algorithms produce complete moving average series, although the current dashboard only displays the most recent average and its directional relationship to the preceding average. This design supports potential future historical visualization while introducing additional output storage requirements.
+
 ### Known Limitations
 
 - The application does not currently implement database encryption
