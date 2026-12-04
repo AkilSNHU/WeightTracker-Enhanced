@@ -17,11 +17,12 @@ import javax.crypto.spec.PBEKeySpec;
 public class DatabaseHelper extends SQLiteOpenHelper {
 
     private static final String DATABASE_NAME = "WeightTracker.db";
-    private static final int DATABASE_VERSION = 2;
+    private static final int DATABASE_VERSION = 3;
 
     private static final String TABLE_USERS = "users";
     private static final String TABLE_WEIGHTS = "weights";
     private static final String TABLE_GOALS = "goals";
+    private static final String TABLE_NOTIFICATIONS = "notifications";
 
     private static final int HASH_ITERATIONS = 120000;
     private static final int HASH_BITS = 256;
@@ -41,6 +42,51 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     public void onConfigure(SQLiteDatabase db) {
         super.onConfigure(db);
         db.setForeignKeyConstraintsEnabled(true);
+    }
+
+    /**
+     * Creates the notifications table with referential integrity
+     * and constraints governing notification read status.
+     */
+    private void createNotificationsTable(SQLiteDatabase db) {
+        db.execSQL(
+                "CREATE TABLE notifications (" +
+                        "notification_id INTEGER PRIMARY KEY AUTOINCREMENT, " +
+                        "user_id INTEGER NOT NULL, " +
+                        "message TEXT NOT NULL " +
+                        "CHECK(length(trim(message)) > 0), " +
+                        "created_at INTEGER NOT NULL " +
+                        "CHECK(created_at > 0), " +
+                        "is_read INTEGER NOT NULL DEFAULT 0 " +
+                        "CHECK(is_read IN (0, 1)), " +
+                        "read_at INTEGER, " +
+
+                        "CHECK(" +
+                        "(is_read = 0 AND read_at IS NULL) OR " +
+                        "(is_read = 1 AND read_at IS NOT NULL " +
+                        "AND read_at >= created_at)" +
+                        "), " +
+
+                        "FOREIGN KEY(user_id) REFERENCES users(id) " +
+                        "ON DELETE CASCADE)"
+        );
+    }
+
+    /**
+     * Creates composite indexes supporting user-scoped
+     * chronological queries
+     */
+    private void createIndexes(SQLiteDatabase db) {
+        db.execSQL(
+                "CREATE INDEX IF NOT EXISTS idx_weights_user_date " +
+                        "ON weights(user_id, date DESC, id DESC)"
+        );
+
+        db.execSQL(
+                "CREATE INDEX IF NOT EXISTS idx_notifications_user_created " +
+                        "ON notifications(" +
+                        "user_id, created_at DESC, notification_id DESC)"
+        );
     }
 
     @Override
@@ -77,6 +123,12 @@ public class DatabaseHelper extends SQLiteOpenHelper {
                         "FOREIGN KEY(user_id) REFERENCES users(id) " +
                         "ON DELETE CASCADE)"
         );
+
+        // Create persistent notification storage.
+        createNotificationsTable(db);
+
+        // Optimizes frequently executed historical queries.
+        createIndexes(db);
     }
 
     @Override
@@ -84,13 +136,22 @@ public class DatabaseHelper extends SQLiteOpenHelper {
                           int oldVersion,
                           int newVersion) {
 
+        // Version 1 to version 2:
         // Preserve existing accounts and records.
         if (oldVersion < 2) {
             db.execSQL(
                     "ALTER TABLE users ADD COLUMN phone_number TEXT"
             );
         }
+
+        // Version 2 to 3
+        // Introduce notification storage and query indexes.
+        if (oldVersion < 3) {
+            createNotificationsTable(db);
+            createIndexes(db);
+        }
     }
+
     // Generate random salt bytes for a new account.
     private byte[] generateSalt() {
         byte[] salt = new byte[16];
@@ -378,5 +439,133 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         }
 
         return null;
+    }
+
+    /**
+     * Creates an unread notification for a user.
+     *
+     * Returns the generated notifcations ID, or -1 on failure.
+     */
+    public long addNotification(long userId, String message) {
+
+        if (userId <= 0 ||
+                message == null ||
+                message.trim().isEmpty()) {
+            return -1;
+        }
+
+        ContentValues values = new ContentValues();
+
+        values.put("user_id", userId);
+        values.put("message", message.trim());
+        values.put("created_at", System.currentTimeMillis());
+        values.put("is_read", 0);
+        values.putNull("read_at");
+
+        return getWritableDatabase().insert(
+                TABLE_NOTIFICATIONS,
+                null,
+                values
+        );
+    }
+
+    /**
+     * Returns a user's notifications, newest first.
+     *
+     * The caller must close the returned Cursor.
+     */
+    public Cursor getNotifications(long userId) {
+
+        return getReadableDatabase().query(
+                TABLE_NOTIFICATIONS,
+                new String[]{
+                        "notification_id AS _id",
+                        "message",
+                        "created_at",
+                        "is_read",
+                        "read_at"
+                },
+                "user_id = ?",
+                new String[]{String.valueOf(userId)},
+                null,
+                null,
+                "created_at DESC, notification_id DESC"
+        );
+    }
+
+    /**
+     * Marks an unread notification as read.
+     *
+     * Returns true only if an unread notification belonging
+     * to the specified user was successfully updated.
+     */
+    public boolean markNotificationAsRead(
+            long userId, long notificationId) {
+
+        if (userId <= 0 || notificationId <= 0) {
+            return false;
+        }
+
+        SQLiteDatabase db = getWritableDatabase();
+
+        try (android.database.sqlite.SQLiteStatement statement =
+                     db.compileStatement(
+                             "UPDATE notifications " +
+                                     "SET is_read = 1, " +
+                                     "read_at = MAX(created_at, ?) " +
+                                     "WHERE notification_id = ? " +
+                                     "AND user_id = ? " +
+                                     "AND is_read = 0")) {
+
+            statement.bindLong(1, System.currentTimeMillis());
+            statement.bindLong(2, notificationId);
+            statement.bindLong(3, userId);
+
+            return statement.executeUpdateDelete() == 1;
+        }
+    }
+
+    /**
+     * Deletes a notification belonging to the specified user.
+     */
+    public boolean deleteNotification(
+            long userId, long notificationId) {
+
+        if (userId <= 0 || notificationId <= 0) {
+            return false;
+        }
+
+        int rowsDeleted = getWritableDatabase().delete(
+                TABLE_NOTIFICATIONS,
+                "notification_id = ? AND user_id = ?",
+                new String[]{
+                        String.valueOf(notificationId),
+                        String.valueOf(userId)
+                }
+        );
+
+        return rowsDeleted == 1;
+    }
+
+    /**
+     * Returns the number of unread notifications for a user.
+     */
+    public int getUnreadNotificationCount(long userId) {
+
+        if (userId <= 0) {
+            return 0;
+        }
+
+        try (Cursor cursor = getReadableDatabase().rawQuery(
+                "SELECT COUNT(*) FROM notifications " +
+                        "WHERE user_id = ? AND is_read = 0",
+                new String[]{String.valueOf(userId)})) {
+
+            if (cursor.moveToFirst()) {
+                return cursor.getInt(0);
+            }
+        }
+
+        return 0;
     }
 }
