@@ -756,4 +756,146 @@ public class DatabaseHelper extends SQLiteOpenHelper {
             }
         }
     }
+
+    /**
+     * Atomically replaces a user's weight records, goal,
+     * and notification history with a validated backup.
+     *
+     * Account credentials and phone numbers are preserved.
+     * Other users' records are not modified.
+     *
+     * If any database operation fails, the entire
+     * restoration transaction is rolled back.
+     *
+     * The caller must supply the authenticated user's ID
+     * and obtain confirmation before invoking this method.
+     */
+    public void restoreBackupSnapshot(
+            long userId,
+            BackupData backup) {
+
+        if (userId <= 0) {
+            throw new IllegalArgumentException(
+                    "Invalid user ID."
+            );
+        }
+
+        if (backup == null) {
+            throw new IllegalArgumentException(
+                    "Backup data is required."
+            );
+        }
+
+        SQLiteDatabase db = getWritableDatabase();
+
+        String[] selectionArgs = {
+                String.valueOf(userId)
+        };
+
+        db.beginTransactionNonExclusive();
+
+        try {
+
+            // Verify the destination account exists.
+            requireExistingUser(db, userId);
+
+            // Remove only the destination user's existing data.
+            db.delete(
+                    TABLE_WEIGHTS,
+                    "user_id = ?",
+                    selectionArgs
+            );
+
+            db.delete(
+                    TABLE_GOALS,
+                    "user_id = ?",
+                    selectionArgs
+            );
+
+            db.delete(
+                    TABLE_NOTIFICATIONS,
+                    "user_id = ?",
+                    selectionArgs
+            );
+
+            // Restore weight measurements.
+            for (BackupData.WeightRecord record :
+                    backup.getWeights()) {
+
+                ContentValues values = new ContentValues();
+
+                values.put("user_id", userId);
+                values.put("date", record.getDate());
+                values.put("weight", record.getWeight());
+
+                db.insertOrThrow(
+                        TABLE_WEIGHTS,
+                        null,
+                        values
+                );
+            }
+
+            // Restore the optional goal weight.
+            if (backup.getGoalWeight() != null) {
+
+                ContentValues values = new ContentValues();
+
+                values.put("user_id", userId);
+
+                values.put(
+                        "goal_weight",
+                        backup.getGoalWeight()
+                );
+
+                db.insertOrThrow(
+                        TABLE_GOALS,
+                        null,
+                        values
+                );
+            }
+
+            // Restore notification history and read states.
+            for (BackupData.NotificationRecord record :
+                    backup.getNotifications()) {
+
+                ContentValues values = new ContentValues();
+
+                values.put("user_id", userId);
+                values.put("message", record.getMessage());
+                values.put("created_at", record.getCreatedAt());
+
+                values.put(
+                        "is_read",
+                        record.isRead() ? 1 : 0
+                );
+
+                if (record.getReadAt() == null) {
+
+                    values.putNull("read_at");
+
+                } else {
+
+                    values.put(
+                            "read_at",
+                            record.getReadAt()
+                    );
+                }
+
+                db.insertOrThrow(
+                        TABLE_NOTIFICATIONS,
+                        null,
+                        values
+                );
+            }
+
+            // Commit only after every operation succeeds.
+            db.setTransactionSuccessful();
+
+        } finally {
+
+            // Rolls back if the transaction was not
+            // marked as successful.
+            db.endTransaction();
+        }
+    }
 }
