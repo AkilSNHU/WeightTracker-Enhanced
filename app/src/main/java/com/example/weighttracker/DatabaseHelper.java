@@ -10,6 +10,8 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.Arrays;
+import java.util.ArrayList;
+import java.util.List;
 
 import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.PBEKeySpec;
@@ -567,5 +569,191 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         }
 
         return 0;
+    }
+
+    /**
+     * Creates a consistent, user-scoped Logical database snapshot.
+     *
+     * All records are extracted within a single transactions.
+     * Account credentials, phone numbers, and database primary
+     * keys are deliberately excluded from the resulting backup.
+     *
+     * The caller must supply the authenticated user's ID.
+     */
+    public BackupData createBackupSnapshot(long userId) {
+
+        if (userId <= 0) {
+            throw new IllegalArgumentException(
+                    "Invalid user ID."
+            );
+        }
+
+        SQLiteDatabase db = getWritableDatabase();
+
+        String[] selectionArgs = {
+                String.valueOf(userId)
+        };
+
+        db.beginTransactionNonExclusive();
+
+        try {
+
+            // Verify that the requested account exists.
+            requireExistingUser(db, userId);
+
+            long exportedAt = System.currentTimeMillis();
+
+            List<BackupData.WeightRecord> weights =
+                    new ArrayList<>();
+
+            List<BackupData.NotificationRecord> notifications =
+                    new ArrayList<>();
+
+            Double goalWeight = null;
+
+            // Extract weight records in chronological order.
+            try (Cursor cursor = db.query(
+                    TABLE_WEIGHTS,
+                    new String[]{"date", "weight"},
+                    "user_id = ?",
+                    selectionArgs,
+                    null,
+                    null,
+                    "date ASC, id ASC",
+                    String.valueOf(
+                            BackupData.MAX_WEIGHT_RECORDS + 1
+                    ))) {
+
+                while (cursor.moveToNext()) {
+
+                    if (weights.size() >=
+                            BackupData.MAX_WEIGHT_RECORDS) {
+
+                        throw new IllegalStateException(
+                                "Too many weight records to export."
+                        );
+                    }
+
+                    weights.add(
+                            new BackupData.WeightRecord(
+                                    cursor.getString(0),
+                                    cursor.getDouble(1)
+                            )
+                    );
+                }
+            }
+
+            // Extract the optional goal weight.
+            try (Cursor cursor = db.query(
+                    TABLE_GOALS,
+                    new String[]{"goal_weight"},
+                    "user_id = ?",
+                    selectionArgs,
+                    null,
+                    null,
+                    null)) {
+
+                if (cursor.moveToFirst()) {
+                    goalWeight = cursor.getDouble(0);
+                }
+            }
+
+            // Extract notifications in chronological order.
+            try (Cursor cursor = db.query(
+                    TABLE_NOTIFICATIONS,
+                    new String[]{
+                            "message",
+                            "created_at",
+                            "is_read",
+                            "read_at"
+                    },
+                    "user_id = ?",
+                    selectionArgs,
+                    null,
+                    null,
+                    "created_at ASC, notification_id ASC",
+                    String.valueOf(
+                            BackupData.MAX_NOTIFICATIONS + 1
+                    ))) {
+
+                while (cursor.moveToNext()) {
+
+                    if (notifications.size() >=
+                            BackupData.MAX_NOTIFICATIONS) {
+
+                        throw new IllegalStateException(
+                                "Too many notifications to export."
+                        );
+                    }
+
+                    int readStatus = cursor.getInt(2);
+
+                    if (readStatus != 0 && readStatus != 1) {
+
+                        throw new IllegalStateException(
+                                "Invalid notification read status."
+                        );
+                    }
+
+                    Long readAt = cursor.isNull(3)
+                            ? null
+                            : cursor.getLong(3);
+
+                    notifications.add(
+                            new BackupData.NotificationRecord(
+                                    cursor.getString(0),
+                                    cursor.getLong(1),
+                                    readStatus == 1,
+                                    readAt
+                            )
+                    );
+                }
+            }
+
+            // Construct and validate the complete snapshot.
+            BackupData snapshot = new BackupData(
+                    exportedAt,
+                    weights,
+                    goalWeight,
+                    notifications
+            );
+
+            db.setTransactionSuccessful();
+
+            return snapshot;
+
+        } finally {
+
+            db.endTransaction();
+        }
+    }
+
+    /**
+     * Verifies that an account exists within the supplied
+     * database transaction.
+     *
+     * Shared by backup extraction and restoration operations.
+     */
+    private void requireExistingUser(
+            SQLiteDatabase db,
+            long userId) {
+
+        try (Cursor cursor = db.query(
+                TABLE_USERS,
+                new String[]{"id"},
+                "id = ?",
+                new String[]{String.valueOf(userId)},
+                null,
+                null,
+                null,
+                "1")) {
+
+            if (!cursor.moveToFirst()) {
+
+                throw new IllegalArgumentException(
+                        "User account does not exist."
+                );
+            }
+        }
     }
 }
