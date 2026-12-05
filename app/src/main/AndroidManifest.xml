@@ -38,6 +38,8 @@
             android:exported="false"/>
         <activity android:name=".SmsSettingsActivity"
             android:exported="false" />
+        <activity android:name=".NotificationHistoryActivity"
+            android:exported="false" />
     </application>
 
 </manifest>
