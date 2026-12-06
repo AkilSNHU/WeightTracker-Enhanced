@@ -421,17 +421,56 @@ Both algorithms produce complete moving average series, although the current das
 - Further security analysis and performance benchmarking are
   opportunities for future improvement.
 
-## Future Enhancements
+## Enhancement Three: Database Optimization
 
-Planned areas of development include:
+The database enhancement expands WeightTracker's SQLite architecture to improve data management, security, recoverability, and query performance.
 
-- Algorithm and data structure optimization
-- Performance measurement and comparative analysis
-- Database schema enhancements
-- Persistent notification history
-- Database query optimization
-- Data backup and restoration
-- Additional security and privacy improvements
+### Persistent Notification Management
+
+- Introduced a relational notifications table with foreign key constraints.
+- Implemented persistent goal-achievement notifications.
+- Added notification history, unread counts, read timestamps, and deletion functionality.
+- Implemented user-scoped notification operations.
+- Introduced non-destructive database migration from schema versions 1 and 2 to version 3.
+
+### Encrypted Backup and Restoration
+
+- Implemented password-protected backups using AES-256-GCM authenticated encryption.
+- Utilized PBKDF2-HMAC-SHA256 with 600,000 iterations for key derivation.
+- Integrated Android's Storage Access Framework for backup export and import.
+- Implemented transactional restoration with rollback protection.
+- Excluded account credentials and phone numbers from exported backups.
+- Performed backup processing on a background thread.
+
+### Database Performance Optimization
+
+Introduced composite SQLite indexes to optimize user-specific weight and notification retrieval.
+
+Benchmark results demonstrated:
+
+- Improved retrieval performance in five of six experimental comparisons.
+- Up to 3.28x faster weight retrieval.
+- A 57.99% reduction in weight retrieval time at 100,000 records.
+- A 42.49% reduction in notification retrieval time at 100,000 records.
+- Identical query results and ordering across all indexed and unindexed comparisons.
+
+Detailed methodology, results, and experimental limitations are available in [Database Indexing and Performance Analysis](docs/database/README.md).
+
+### Automated Testing
+
+The database enhancement introduced 37 additional regression tests covering:
+
+- Authenticated encryption and decryption.
+- Backup creation and restoration.
+- Transactional rollback.
+- Database schema migration.
+- Notification persistence.
+- Account isolation.
+- Referential integrity.
+
+A separate, opt-in instrumentation benchmark evaluates database query performance.
+
+The enhanced application successfully integrates with the existing GitHub Actions continuous integration workflow.
 
 ## Academic Context
 
