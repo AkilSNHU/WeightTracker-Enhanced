@@ -26,7 +26,7 @@ public class DashboardActivity extends Activity {
     private TextView textMovingAverage;
     private TextView textOverallChange;
     private TextView textWeightTrend;
-
+    private Button btnNotificationHistory;
     private static final int TREND_WINDOW_SIZE = 7;
     private static final double TREND_THRESHOLD = 0.1;
 
@@ -69,6 +69,10 @@ public class DashboardActivity extends Activity {
         Button btnSetGoal = findViewById(R.id.btnSetGoal);
         Button btnNotifications =
                 findViewById(R.id.btnNotifications);
+        btnNotificationHistory =
+                findViewById(R.id.btnNotificationHistory);
+        Button btnBackupRestore =
+                findViewById(R.id.btnBackupRestore);
 
         btnAddWeight.setOnClickListener(v -> {
             Intent intent = new Intent(
@@ -90,6 +94,27 @@ public class DashboardActivity extends Activity {
             intent.putExtra("USER_ID", userId);
             startActivity(intent);
         });
+
+        btnNotificationHistory.setOnClickListener(v ->{
+
+            Intent intent = new Intent(
+                    this, NotificationHistoryActivity.class);
+
+            intent.putExtra("USER_ID", userId);
+
+            startActivity(intent);
+        });
+
+        btnBackupRestore.setOnClickListener(v -> {
+
+            Intent intent = new Intent(
+                    this, BackupActivity.class
+            );
+
+            intent.putExtra("USER_ID", userId);
+
+            startActivity(intent);
+        });
     }
 
     @Override
@@ -99,6 +124,7 @@ public class DashboardActivity extends Activity {
         if (databaseHelper != null) {
             loadWeightRecords();
             loadGoalProgress();
+            updateNotificationCount();
         }
     }
 
@@ -160,6 +186,21 @@ public class DashboardActivity extends Activity {
 
             updateWeightTrend(chronologicalWeights);
         }
+    }
+
+    /**
+     * Refreshes the dashboard's unread notification count.
+     */
+    private void updateNotificationCount() {
+
+        int unreadCount =
+                databaseHelper.getUnreadNotificationCount(userId);
+
+        btnNotificationHistory.setText(
+                "Notification History (" +
+                        unreadCount +
+                        " unread)"
+        );
     }
 
     /*

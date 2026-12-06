@@ -8,6 +8,7 @@ import android.widget.Toast;
 import android.database.Cursor;
 
 import java.time.LocalDate;
+import java.util.Locale;
 
 public class AddWeightActivity extends Activity {
 
@@ -200,6 +201,33 @@ public class AddWeightActivity extends Activity {
             return;
         }
 
+        // Persist the notification independently of SMS.
+        String message = String.format(
+                Locale.US,
+                "Congratulations! You reached your goal of %.1f lbs. " +
+                        "Your recorded weight is %.1f lbs.",
+                goal,
+                newWeight
+        );
+
+        long notificationId =
+                databaseHelper.addNotification(userId, message);
+
+        if (notificationId == -1) {
+            Toast.makeText(
+                    this,
+                    "Unable to save goal notification.",
+                    Toast.LENGTH_SHORT
+            ).show();
+        } else {
+            Toast.makeText(
+                    this,
+                    "Goal reached! Notification saved.",
+                    Toast.LENGTH_LONG
+            ).show();
+        }
+
+        //Preserve the existing option SMS functionality.
         String phoneNumber =
                 databaseHelper.getPhoneNumber(userId);
 

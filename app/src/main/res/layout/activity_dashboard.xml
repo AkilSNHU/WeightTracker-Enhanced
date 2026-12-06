@@ -206,5 +206,25 @@
             android:layout_marginTop="12dp"
             android:minHeight="52dp"/>
 
+        <Button
+            android:id="@+id/btnNotificationHistory"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Notification History (0 unread)"
+            android:backgroundTint="#4A90A4"
+            android:textColor="#FFFFFF"
+            android:layout_marginTop="12dp"
+            android:minHeight="52dp" />
+
+        <Button
+            android:id="@+id/btnBackupRestore"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Backup &amp; Restore"
+            android:backgroundTint="#4A90A4"
+            android:textColor="#FFFFFF"
+            android:layout_marginTop="12dp"
+            android:minHeight="52dp" />
+
     </LinearLayout>
 </ScrollView>
