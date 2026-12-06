@@ -71,6 +71,8 @@ public class DashboardActivity extends Activity {
                 findViewById(R.id.btnNotifications);
         btnNotificationHistory =
                 findViewById(R.id.btnNotificationHistory);
+        Button btnBackupRestore =
+                findViewById(R.id.btnBackupRestore);
 
         btnAddWeight.setOnClickListener(v -> {
             Intent intent = new Intent(
@@ -97,6 +99,17 @@ public class DashboardActivity extends Activity {
 
             Intent intent = new Intent(
                     this, NotificationHistoryActivity.class);
+
+            intent.putExtra("USER_ID", userId);
+
+            startActivity(intent);
+        });
+
+        btnBackupRestore.setOnClickListener(v -> {
+
+            Intent intent = new Intent(
+                    this, BackupActivity.class
+            );
 
             intent.putExtra("USER_ID", userId);
 
