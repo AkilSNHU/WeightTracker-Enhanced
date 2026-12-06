@@ -25,11 +25,31 @@ import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
+import android.content.Intent;
+import android.net.Uri;
+
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+
+import java.nio.charset.CharacterCodingException;
+
+import java.text.SimpleDateFormat;
+
 /**
  * Provides the user interface for encrypted logical
  * database backup and restoration.
  */
 public class BackupActivity extends Activity {
+
+    private static final int REQUEST_CREATE_BACKUP = 1001;
+
+    private static final int REQUEST_OPEN_BACKUP = 1002;
+
+    private static final String BACKUP_MIME_TYPE =
+            "application/octet-stream";
+
+    private char[] pendingPassword;
 
     private long userId;
 
@@ -254,6 +274,20 @@ public class BackupActivity extends Activity {
     }
 
     /**
+     * Clears a password retained while waiting for
+     * the system file picker.
+     */
+    private void clearPendingPassword() {
+
+        if (pendingPassword != null) {
+
+            Arrays.fill(pendingPassword, '\0');
+
+            pendingPassword = null;
+        }
+    }
+
+    /**
      * Prevents overlapping operations and updates
      * the progress indicator.
      */
@@ -279,10 +313,8 @@ public class BackupActivity extends Activity {
     }
 
     /**
-     * Temporary in-memory export operation.
-     *
-     * Step 5.8 will connect this operation to Android's
-     * Storage Access Framework.
+     * Validates the backup password and launches
+     * the system document creation interface.
      */
     private void beginBackup() {
 
@@ -297,63 +329,58 @@ public class BackupActivity extends Activity {
             return;
         }
 
+        clearPendingPassword();
+
+        pendingPassword = password;
+
         clearPasswordFields();
 
-        setBusy(
-                true,
-                "Creating encrypted backup..."
+        setBusy(true, "Select a backup location...");
+
+        String timestamp = new SimpleDateFormat(
+                "yyyyMMdd_HHmmss",
+                Locale.US
+        ).format(new Date());
+
+        String filename =
+                "WeightTracker_" +
+                        timestamp +
+                        ".wtbackup";
+
+        Intent intent = new Intent(
+                Intent.ACTION_CREATE_DOCUMENT
         );
 
-        executor.execute(() -> {
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
 
-            byte[] encrypted = null;
+        intent.setType(BACKUP_MIME_TYPE);
 
-            try (DatabaseHelper helper =
-                         new DatabaseHelper(
-                                 getApplicationContext()
-                         )) {
+        intent.putExtra(
+                Intent.EXTRA_TITLE,
+                filename
+        );
 
-                BackupManager manager =
-                        new BackupManager(helper);
+        try {
 
-                encrypted =
-                        manager.createEncryptedBackup(
-                                userId,
-                                password
-                        );
+            startActivityForResult(
+                    intent,
+                    REQUEST_CREATE_BACKUP
+            );
 
-                int backupSize = encrypted.length;
+        } catch (Exception exception) {
 
-                postToUi(() -> setBusy(
-                        false,
-                        "Encrypted backup generated: " +
-                                backupSize +
-                                " bytes. File not saved."
-                ));
+            clearPendingPassword();
 
-            } catch (Exception exception) {
-
-                postToUi(() -> showOperationError(
-                        "Backup failed",
-                        exception
-                ));
-
-            } finally {
-
-                Arrays.fill(password, '\0');
-
-                if (encrypted != null) {
-                    Arrays.fill(encrypted, (byte) 0);
-                }
-            }
-        });
+            showOperationError(
+                    "Unable to select backup location",
+                    exception
+            );
+        }
     }
 
     /**
-     * Temporary restore entry point.
-     *
-     * File selection and decryption will be connected
-     * in Step 5.8.
+     * Validates the supplied password and launches
+     * the system document selection interface.
      */
     private void beginRestore() {
 
@@ -368,14 +395,309 @@ public class BackupActivity extends Activity {
             return;
         }
 
-        Arrays.fill(password, '\0');
+        clearPendingPassword();
+
+        pendingPassword = password;
 
         clearPasswordFields();
 
-        textBackupStatus.setText(
-                "Password accepted. File selection " +
-                        "will be connected in Step 5.8."
+        setBusy(true, "Select an encrypted backup...");
+
+        Intent intent = new Intent(
+                Intent.ACTION_OPEN_DOCUMENT
         );
+
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+
+        // Document providers may assign different MIME
+        // types to custom backup file extensions.
+        intent.setType("*/*");
+
+        try {
+
+            startActivityForResult(
+                    intent,
+                    REQUEST_OPEN_BACKUP
+            );
+
+        } catch (Exception exception) {
+
+            clearPendingPassword();
+
+            showOperationError(
+                    "Unable to select backup file",
+                    exception
+            );
+        }
+    }
+
+    /**
+     * Receives the result of the system file picker
+     * and dispatches the appropriate background operation
+     */
+    @Override
+    protected void onActivityResult(
+            int requestCode,
+            int resultCode,
+            Intent data) {
+        super.onActivityResult(
+                requestCode,
+                resultCode,
+                data
+        );
+
+        if (requestCode != REQUEST_CREATE_BACKUP &&
+                requestCode != REQUEST_OPEN_BACKUP) {
+
+            return;
+        }
+
+        if (resultCode != RESULT_OK ||
+                data == null ||
+                data.getData() == null) {
+
+            clearPendingPassword();
+
+            setBusy(false, "File selection canceled.");
+
+            return;
+        }
+
+        // Activity recreation or process termination may
+        // have discarded the temporary password.
+        if (pendingPassword == null) {
+
+            setBusy(
+                    false,
+                    "Operation interrupted. Please try again."
+            );
+
+            return;
+        }
+
+        Uri uri = data.getData();
+
+        // Transfer password ownership to the worker.
+        char[] password = pendingPassword;
+
+        pendingPassword = null;
+
+        if (requestCode == REQUEST_CREATE_BACKUP) {
+
+            writeEncryptedBackup(uri, password);
+
+        } else {
+
+            readEncryptedBackup(uri, password);
+        }
+    }
+
+    /**
+     * Generates an encrypted backup and writes it to
+     * the user-selected document.
+     */
+    private void writeEncryptedBackup(
+            Uri uri,
+            char[] password) {
+
+        setBusy(true, "Creating encrypted backup...");
+
+        executor.execute(() -> {
+
+            byte[] encrypted = null;
+
+            try {
+
+                // Generate the complete encrypted backup
+                // before opening the destination stream.
+                try (DatabaseHelper helper =
+                             new DatabaseHelper(
+                                     getApplicationContext()
+                             )) {
+
+                    BackupManager manager =
+                            new BackupManager(helper);
+
+                    encrypted =
+                            manager.createEncryptedBackup(
+                                    userId,
+                                    password
+                            );
+                }
+
+                // Only encrypted bytes are written.
+                try (OutputStream output =
+                             getContentResolver()
+                                     .openOutputStream(
+                                             uri,
+                                             "wt"
+                                     )) {
+
+                    if (output == null) {
+
+                        throw new IOException(
+                                "Unable to open output stream."
+                        );
+                    }
+
+                    output.write(encrypted);
+
+                    output.flush();
+                }
+
+                int backupSize = encrypted.length;
+
+                postToUi(() -> {
+
+                    setBusy(
+                            false,
+                            "Encrypted backup saved: " +
+                                    backupSize +
+                                    " bytes."
+                    );
+
+                    new AlertDialog.Builder(this)
+                            .setTitle("Backup Complete")
+                            .setMessage(
+                                    "Your encrypted backup " +
+                                            "has been saved successfully."
+                                            + "\n\nKeep the backup file " +
+                                            "and remember its password."
+                            )
+                            .setPositiveButton("OK", null)
+                            .show();
+                });
+
+            } catch (Exception exception) {
+
+                postToUi(() -> showOperationError(
+                        "Backup failed",
+                        exception
+                ));
+
+            } finally {
+
+                Arrays.fill(password, '\0');
+
+                if (encrypted != null) {
+
+                    Arrays.fill(encrypted, (byte) 0);
+                }
+            }
+        });
+    }
+
+    /**
+     * Reads an encrypted backup without allowing an
+     * unrestricted allocation based on file size
+     */
+    private byte[] readBackupBytes(Uri uri)
+            throws IOException {
+
+        try (InputStream input =
+                     getContentResolver()
+                             .openInputStream(uri);
+
+             ByteArrayOutputStream output =
+                     new ByteArrayOutputStream()) {
+
+            if (input == null) {
+
+                throw new IOException(
+                        "Unable to open input stream."
+                );
+            }
+
+            byte[] buffer = new byte[8192];
+
+            int totalBytes = 0;
+
+            int bytesRead;
+
+            while ((bytesRead = input.read(buffer)) != -1) {
+
+                if (bytesRead >
+                        BackupCrypto.MAX_BACKUP_BYTES -
+                                totalBytes) {
+
+                    throw new IllegalArgumentException(
+                            "Backup exceeds maximum size."
+                    );
+                }
+
+                output.write(
+                        buffer,
+                        0,
+                        bytesRead
+                );
+
+                totalBytes += bytesRead;
+            }
+
+            return output.toByteArray();
+        }
+    }
+
+    /**
+     * Reads, authenticates, decrypts, and validates
+     * a user-selected encrypted backup
+     *
+     * Does not modify database records.
+     */
+    private void readEncryptedBackup(
+            Uri uri,
+            char[] password) {
+
+        setBusy(true, "Reading and validating backup...");
+
+        executor.execute(() -> {
+
+            byte[] encrypted = null;
+
+            try {
+
+                encrypted = readBackupBytes(uri);
+
+                BackupData preparedBackup;
+
+                try (DatabaseHelper helper =
+                             new DatabaseHelper(
+                                     getApplicationContext()
+                             )) {
+
+                    BackupManager manager =
+                            new BackupManager(helper);
+
+                    preparedBackup =
+                            manager.prepareRestore(
+                                    encrypted,
+                                    password
+                            );
+                }
+
+                postToUi(() ->
+                        showRestoreConfirmation(
+                                preparedBackup
+                        )
+                );
+
+            } catch (Exception exception) {
+
+                postToUi(() -> showOperationError(
+                        "Unable to prepare backup",
+                        exception
+                ));
+
+            } finally {
+
+                Arrays.fill(password, '\0');
+
+                if (encrypted != null) {
+
+                    Arrays.fill(encrypted, (byte) 0);
+                }
+            }
+        });
     }
 
     /**
@@ -516,7 +838,8 @@ public class BackupActivity extends Activity {
                             "and backup file.";
 
         } else if (exception instanceof JSONException ||
-                exception instanceof IllegalArgumentException) {
+                exception instanceof IllegalArgumentException ||
+                exception instanceof CharacterCodingException) {
 
             message =
                     "The backup data or supplied input " +
@@ -580,6 +903,8 @@ public class BackupActivity extends Activity {
     protected void onDestroy() {
 
         destroyed = true;
+
+        clearPendingPassword();
 
         if (editPassword != null) {
             clearPasswordFields();
